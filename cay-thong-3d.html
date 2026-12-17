@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cây Thông Noel 3D — Cử Chỉ 5 Ngón & Nhạc Giáng Sinh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- MediaPipe Hands (0.4.1646424915) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg-night: #050914;
+      --glass-bg: rgba(10, 18, 36, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --gold: #fbbf24;
+      --emerald: #10b981;
+      --crimson: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 25%, #0f1f3d 0%, #070d1d 55%, #03060c 100%);
+      color: #f8fafc;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .festive-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .festive-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .festive-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* Custom subtle range slider */
+    input[type="range"].festive-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.14);
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+
+    input[type="range"].festive-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fde68a, #f59e0b);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+
+    input[type="range"].festive-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fde68a, #f59e0b);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(251, 191, 36, 0.35); }
+      50% { box-shadow: 0 0 26px rgba(251, 191, 36, 0.75); }
+    }
+
+    .beat-pulse {
+      animation: pulseGlow 0.45s ease-out;
+    }
+
+    /* Hide scrollbars inside sleek HUD drawers */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="canvas-container" aria-label="Cảnh Cây Thông Noel 3D tương tác"></div>
+
+  <!-- Toast / Status Notification Banner (replaces alert/confirm) -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 max-w-[92vw] w-max">
+    <div id="toast-inner" class="glass-panel px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-2.5 shadow-2xl">
+      <span id="toast-icon">✨</span>
+      <span id="toast-text">Sẵn sàng đón Giáng Sinh!</span>
+    </div>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-3 sm:p-4 flex items-start justify-between gap-2 pointer-events-none">
+    <!-- Brand Title & Gesture Badge -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto flex items-center gap-3 max-w-[72vw] sm:max-w-none">
+      <div id="star-badge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-500 flex items-center justify-center text-slate-950 font-bold text-lg shadow-lg shrink-0">
+        ★
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+            Cây Thông Noel 3D
+          </h1>
+          <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+            5-Finger Gesture
+          </span>
+        </div>
+        <p id="active-gesture-readout" class="text-[11px] sm:text-xs text-amber-200/90 truncate">
+          Cử chỉ: <span class="font-semibold text-amber-300">Tự động xoay (Idle)</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Top Right Quick Action Buttons -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="toggle-music-btn" type="button" class="festive-btn glass-panel rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 text-xs sm:text-sm font-semibold text-amber-200 hover:text-white hover:border-amber-300/40 flex items-center gap-2 cursor-pointer" title="Bật/Tắt nhạc Giáng Sinh">
+        <span id="music-btn-icon">🎵</span>
+        <span id="music-btn-label" class="hidden sm:inline">Phát nhạc</span>
+      </button>
+
+      <button id="toggle-camera-btn" type="button" class="festive-btn glass-panel rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 text-xs sm:text-sm font-semibold text-emerald-200 hover:text-white hover:border-emerald-300/40 flex items-center gap-2 cursor-pointer" title="Bật/Tắt Camera nhận diện 5 ngón tay">
+        <span id="camera-btn-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+        <span id="camera-btn-label">Bật Camera</span>
+      </button>
+
+      <button id="toggle-hud-btn" type="button" class="festive-btn glass-panel rounded-2xl p-2.5 sm:p-3 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white cursor-pointer" title="Thu gọn / Mở rộng bảng điều khiển">
+        <span id="hud-toggle-icon">☰</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Camera PiP Preview Card (shown when camera is enabled) -->
+  <aside id="camera-pip" class="fixed bottom-24 sm:bottom-6 right-3 sm:right-5 z-30 w-44 sm:w-56 glass-panel rounded-2xl p-2.5 transition-all duration-300 hidden">
+    <div class="flex items-center justify-between mb-1.5 px-0.5">
+      <span class="text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Camera 5 Ngón
+      </span>
+      <span id="finger-count-badge" class="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold">
+        0 ngón
+      </span>
+    </div>
+
+    <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950/90 border border-white/10">
+      <video id="webcam-video" class="hidden" playsinline muted></video>
+      <canvas id="hand-canvas" class="w-full h-full object-cover"></canvas>
+      <div id="camera-overlay-msg" class="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] text-slate-300 bg-slate-950/70">
+        Đang khởi tạo...
+      </div>
+    </div>
+
+    <p id="gesture-action-desc" class="mt-1.5 text-[11px] text-slate-300 leading-snug truncate">
+      Đưa tay vào khung hình để điều khiển.
+    </p>
+  </aside>
+
+  <!-- Collapsible Control Dock (Bottom / Left Glassmorphic Panel) -->
+  <section id="control-dock" class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[410px] z-30 glass-panel rounded-3xl p-3.5 sm:p-4 transition-all duration-300 max-h-[68vh] overflow-y-auto no-scrollbar">
+    <!-- Tabs Row -->
+    <div class="grid grid-cols-3 gap-1.5 bg-slate-950/55 p-1 rounded-2xl border border-white/10 mb-3">
+      <button type="button" data-tab="gestures" class="tab-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 cursor-pointer transition">
+        🖐️ Cử chỉ (0-5)
+      </button>
+      <button type="button" data-tab="music" class="tab-btn py-1.5 px-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white cursor-pointer transition">
+        🎶 Nhạc Noel
+      </button>
+      <button type="button" data-tab="scene" class="tab-btn py-1.5 px-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white cursor-pointer transition">
+        🎄 Cây & Tuyết
+      </button>
+    </div>
+
+    <!-- TAB 1: 5-Finger Gestures & Simulator -->
+    <div id="tab-gestures" class="tab-content space-y-2.5">
+      <div class="flex items-center justify-between text-[11px] text-slate-300 px-0.5">
+        <span>Giả lập cử chỉ (hoặc phím <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-amber-200">0</kbd>–<kbd class="px-1.5 py-0.5 rounded bg-white/10 text-amber-200">5</kbd>):</span>
+        <button id="reset-view-quick-btn" type="button" class="text-amber-300 hover:text-amber-200 font-semibold cursor-pointer">
+          Đặt lại góc nhìn
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+        <button type="button" data-gesture="0" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="0 ngón (Nắm tay): Đặt lại góc nhìn">
+          <span class="text-base">✊</span>
+          <span class="text-[11px] font-bold text-white">0</span>
+          <span class="text-[9px] text-slate-400">Reset</span>
+        </button>
+
+        <button type="button" data-gesture="1" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="1 ngón: Xoay nhẹ & làm nổi bật sao đỉnh">
+          <span class="text-base">☝️</span>
+          <span class="text-[11px] font-bold text-white">1</span>
+          <span class="text-[9px] text-slate-400">Sao/Xoay</span>
+        </button>
+
+        <button type="button" data-gesture="2" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="2 ngón (Peace): Phóng to ngắm châu & đèn">
+          <span class="text-base">✌️</span>
+          <span class="text-[11px] font-bold text-white">2</span>
+          <span class="text-[9px] text-slate-400">Zoom +</span>
+        </button>
+
+        <button type="button" data-gesture="3" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="3 ngón: Xoay trái & bật chế độ nhấp nháy">
+          <span class="text-base">🤟</span>
+          <span class="text-[11px] font-bold text-white">3</span>
+          <span class="text-[9px] text-slate-400">Trái/Nháy</span>
+        </button>
+
+        <button type="button" data-gesture="4" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="4 ngón: Nâng góc nhìn & xoay phải mượt">
+          <span class="text-base">🖐</span>
+          <span class="text-[11px] font-bold text-white">4</span>
+          <span class="text-[9px] text-slate-400">Phải/Cao</span>
+        </button>
+
+        <button type="button" data-gesture="5" class="gesture-sim-btn festive-btn py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex flex-col items-center gap-0.5 cursor-pointer" title="5 ngón (Xòe tay): Thu góc rộng & bùng nổ tuyết/ánh sáng">
+          <span class="text-base">🖐️</span>
+          <span class="text-[11px] font-bold text-amber-300">5</span>
+          <span class="text-[9px] text-amber-200/80">Bùng nổ</span>
+        </button>
+      </div>
+
+      <!-- Gesture Legend -->
+      <div class="bg-slate-950/45 rounded-2xl p-2.5 border border-white/5 text-[11px] text-slate-300 space-y-1">
+        <div class="flex justify-between"><span class="text-amber-200 font-medium">🖐️ 5 ngón (Xòe):</span><span>Zoom xa + bùng nổ tuyết & tăng sáng đèn</span></div>
+        <div class="flex justify-between"><span class="text-emerald-200 font-medium">4 ngón:</span><span>Nâng góc nhìn & xoay phải mượt mà</span></div>
+        <div class="flex justify-between"><span class="text-sky-200 font-medium">3 ngón:</span><span>Xoay trái + nhấp nháy lễ hội (Twinkle)</span></div>
+        <div class="flex justify-between"><span class="text-rose-200 font-medium">✌️ 2 ngón:</span><span>Phóng to cận cảnh châu & dây đèn</span></div>
+        <div class="flex justify-between"><span class="text-purple-200 font-medium">☝️ 1 ngón:</span><span>Xoay nhẹ & làm rực rỡ ngôi sao đỉnh</span></div>
+        <div class="flex justify-between"><span class="text-slate-200 font-medium">✊ 0 ngón (Nắm):</span><span>Đặt lại góc nhìn mặc định</span></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Built-in Web Audio Holiday Music Sequencer -->
+    <div id="tab-music" class="tab-content hidden space-y-3">
+      <div class="flex items-center justify-between gap-2 bg-slate-950/50 p-2.5 rounded-2xl border border-white/10">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="beat-indicator" class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-sm shrink-0">
+            🔔
+          </div>
+          <div class="min-w-0">
+            <div id="now-playing-title" class="text-xs font-bold text-white truncate">Jingle Bells (Festive Chime)</div>
+            <div id="now-playing-note" class="text-[11px] text-amber-200/80 truncate">Nhịp điệu: Sẵn sàng phát</div>
+          </div>
+        </div>
+
+        <button id="music-play-toggle-inner" type="button" class="festive-btn px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 text-xs font-bold shadow-lg cursor-pointer shrink-0">
+          ▶ Phát
+        </button>
+      </div>
+
+      <!-- Song / Style Selector -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="song-select" class="block text-[11px] text-slate-300 mb-1">Giai điệu</label>
+          <select id="song-select" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
+            <option value="jingle">Jingle Bells</option>
+            <option value="silent">Silent Night (Ấm áp)</option>
+            <option value="wewish">We Wish You a Merry Xmas</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="tempo-range" class="flex justify-between text-[11px] text-slate-300 mb-1">
+            <span>Tốc độ</span>
+            <span id="tempo-value" class="text-amber-300 font-semibold">126 BPM</span>
+          </label>
+          <input id="tempo-range" type="range" min="70" max="175" value="126" class="festive-slider w-full mt-2" />
+        </div>
+      </div>
+
+      <!-- Volume Slider -->
+      <div>
+        <label for="volume-range" class="flex justify-between text-[11px] text-slate-300 mb-1">
+          <span>Âm lượng nhạc chuông</span>
+          <span id="volume-value" class="text-emerald-300 font-semibold">45%</span>
+        </label>
+        <input id="volume-range" type="range" min="0" max="100" value="45" class="festive-slider w-full" />
+      </div>
+    </div>
+
+    <!-- TAB 3: Scene & Tree Controls -->
+    <div id="tab-scene" class="tab-content hidden space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <button id="auto-rotate-toggle" type="button" class="festive-btn py-2 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>🔄</span>
+          <span id="auto-rotate-label">Tự xoay: BẬT</span>
+        </button>
+
+        <button id="snow-burst-btn" type="button" class="festive-btn py-2 px-3 rounded-xl bg-sky-500/20 border border-sky-400/35 text-sky-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>❄️</span>
+          <span>Tung tuyết & Sao</span>
+        </button>
+      </div>
+
+      <div>
+        <label for="brightness-range" class="flex justify-between text-[11px] text-slate-300 mb-1">
+          <span>Độ sáng đèn & Ngôi sao</span>
+          <span id="brightness-value" class="text-amber-300 font-semibold">100%</span>
+        </label>
+        <input id="brightness-range" type="range" min="40" max="200" value="100" class="festive-slider w-full" />
+      </div>
+
+      <div>
+        <label for="snow-density-range" class="flex justify-between text-[11px] text-slate-300 mb-1">
+          <span>Mật độ tuyết rơi</span>
+          <span id="snow-density-value" class="text-sky-300 font-semibold">100%</span>
+        </label>
+        <input id="snow-density-range" type="range" min="15" max="100" value="100" class="festive-slider w-full" />
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        Mẹo: Kéo chuột/chạm để xoay quanh cây thông, cuộn/chụm để phóng to thu nhỏ. Nhấn giữ <span class="text-amber-200">Space</span> để tung ánh sao lễ hội.
+      </p>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. UI TOAST, TABS & STATE MANAGEMENT
+     * ============================================================================
+     */
+    const AppState = {
+      gestureCount: null, // null = idle/auto, 0..5 = active finger gesture
+      autoRotate: true,
+      twinkleBoost: false,
+      starHighlight: 0, // decays over time
+      lightBrightness: 1.0,
+      snowDensity: 1.0,
+      cameraActive: false,
+      hudCollapsed: false,
+      musicPlaying: false,
+      songKey: 'jingle',
+      tempo: 126,
+      volume: 0.45,
+      beatPulseStrength: 0,
+      // Target camera spherical/offset controls
+      targetDistance: 12.5,
+      targetPolar: 1.22,
+      targetAzimuthDelta: 0,
+      manualOrbitVelocity: 0
+    };
+
+    const toastEl = document.getElementById('toast-banner');
+    const toastIconEl = document.getElementById('toast-icon');
+    const toastTextEl = document.getElementById('toast-text');
+    let toastTimer = null;
+
+    function showToast(message, icon = '✨', durationMs = 3200) {
+      toastIconEl.textContent = icon;
+      toastTextEl.textContent = message;
+      toastEl.classList.remove('opacity-0', '-translate-y-2');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+        toastEl.classList.add('opacity-0', '-translate-y-2');
+      }, durationMs);
+    }
+
+    // Tab switching
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        tabButtons.forEach((b) => {
+          b.classList.remove('bg-amber-400/20', 'text-amber-200', 'border', 'border-amber-300/30');
+          b.classList.add('text-slate-400');
+        });
+        btn.classList.add('bg-amber-400/20', 'text-amber-200', 'border', 'border-amber-300/30');
+        btn.classList.remove('text-slate-400');
+
+        tabContents.forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
+        });
+      });
+    });
+
+    // HUD Collapse / Expand
+    const dockEl = document.getElementById('control-dock');
+    const toggleHudBtn = document.getElementById('toggle-hud-btn');
+    const hudToggleIcon = document.getElementById('hud-toggle-icon');
+    toggleHudBtn.addEventListener('click', () => {
+      AppState.hudCollapsed = !AppState.hudCollapsed;
+      dockEl.classList.toggle('translate-y-[120%]', AppState.hudCollapsed);
+      dockEl.classList.toggle('opacity-0', AppState.hudCollapsed);
+      dockEl.classList.toggle('pointer-events-none', AppState.hudCollapsed);
+      hudToggleIcon.textContent = AppState.hudCollapsed ? '＋' : '☰';
+    });
+
+    /**
+     * ============================================================================
+     * 2. THREE.JS 3D CHRISTMAS TREE SCENE (WITH GRACEFUL FALLBACK)
+     * ============================================================================
+     */
+    const container = document.getElementById('canvas-container');
+    let scene, camera, renderer, controls;
+    let treeGroup, starGroup, starCore, starHalo;
+    let ornamentMeshes = [];
+    let fairyLights = [];
+    let snowSystem, snowPositions, snowVelocities, snowPhases;
+    let burstSystem, burstPositions, burstVelocities, burstLife;
+    let clock = new THREE.Clock();
+    let webglSupported = true;
+
+    const SNOW_COUNT = 1300;
+    const BURST_COUNT = 220;
+
+    function createStarGeometry(outerRadius = 0.85, innerRadius = 0.38, points = 5, depth = 0.28) {
+      const shape = new THREE.Shape();
+      const step = Math.PI / points;
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerRadius : innerRadius;
+        const angle = i * step - Math.PI / 2;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+
+      const extrudeSettings = {
+        depth,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.08,
+        bevelThickness: 0.08
+      };
+
+      const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geom.center();
+      return geom;
+    }
+
+    function createSoftCircleTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function initThreeScene() {
+      try {
+        if (!window.THREE) throw new Error('Three.js chưa được tải.');
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x060c1a, 0.022);
+
+        const width = container.clientWidth || window.innerWidth;
+        const height = container.clientHeight || window.innerHeight;
+
+        camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 140);
+        camera.position.set(0, 4.2, 12.5);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 3.1, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.065;
+        controls.minDistance = 5.2;
+        controls.maxDistance = 24;
+        controls.maxPolarAngle = Math.PI * 0.56;
+        controls.minPolarAngle = 0.25;
+        controls.rotateSpeed = 0.75;
+        controls.zoomSpeed = 0.85;
+
+        // Lighting rig
+        const ambientLight = new THREE.AmbientLight(0x93c5fd, 0.65);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.75);
+        scene.add(hemiLight);
+
+        const warmKeyLight = new THREE.PointLight(0xfbbf24, 2.4, 26);
+        warmKeyLight.position.set(4, 7.5, 6);
+        scene.add(warmKeyLight);
+
+        const coolRimLight = new THREE.PointLight(0x38bdf8, 1.5, 25);
+        coolRimLight.position.set(-5, 4, -5);
+        scene.add(coolRimLight);
+
+        // Snowy ground disc & glowing ring
+        const groundGeom = new THREE.CircleGeometry(22, 64);
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: 0x0e1c36,
+          roughness: 0.85,
+          metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeom, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.35;
+        scene.add(ground);
+
+        const ringGeom = new THREE.RingGeometry(3.8, 4.05, 64);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.35
+        });
+        const ring = new THREE.Mesh(ringGeom, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.33;
+        scene.add(ring);
+
+        // Build Christmas Tree Group
+        treeGroup = new THREE.Group();
+        scene.add(treeGroup);
+
+        // Tree trunk
+        const trunkGeom = new THREE.CylinderGeometry(0.42, 0.62, 1.4, 20);
+        const trunkMat = new THREE.MeshStandardMaterial({
+          color: 0x451a03,
+          roughness: 0.9,
+          metalness: 0.05
+        });
+        const trunk = new THREE.Mesh(trunkGeom, trunkMat);
+        trunk.position.y = 0.35;
+        treeGroup.add(trunk);
+
+        // Lush layered foliage tiers (cones + inner cluster tips for depth)
+        const tiers = [
+          { radius: 3.35, height: 2.35, y: 1.75, color: 0x065f46 },
+          { radius: 2.75, height: 2.15, y: 3.15, color: 0x047857 },
+          { radius: 2.15, height: 1.95, y: 4.45, color: 0x059669 },
+          { radius: 1.55, height: 1.75, y: 5.60, color: 0x10b981 },
+          { radius: 0.98, height: 1.45, y: 6.55, color: 0x34d399 }
+        ];
+
+        tiers.forEach((tier, idx) => {
+          const coneGeom = new THREE.ConeGeometry(tier.radius, tier.height, 28, 4);
+          // Subtle organic vertex displacement for lush pine boughs
+          const posAttr = coneGeom.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const vx = posAttr.getX(i);
+            const vy = posAttr.getY(i);
+            const vz = posAttr.getZ(i);
+            const angle = Math.atan2(vz, vx);
+            const wave = Math.sin(angle * 10 + idx) * 0.06 * (1 - (vy + tier.height * 0.5) / tier.height);
+            posAttr.setX(i, vx * (1 + wave));
+            posAttr.setZ(i, vz * (1 + wave));
+          }
+          coneGeom.computeVertexNormals();
+
+          const coneMat = new THREE.MeshStandardMaterial({
+            color: tier.color,
+            roughness: 0.72,
+            metalness: 0.08,
+            flatShading: false
+          });
+          const coneMesh = new THREE.Mesh(coneGeom, coneMat);
+          coneMesh.position.y = tier.y;
+          treeGroup.add(coneMesh);
+
+          // Decorative golden/silver garland ribbon wrapping each tier
+          const ribbonPoints = [];
+          const turns = 1.35;
+          const samples = 48;
+          for (let s = 0; s <= samples; s++) {
+            const t = s / samples;
+            const theta = t * Math.PI * 2 * turns + idx * 1.1;
+            const r = THREE.MathUtils.lerp(tier.radius * 0.96, tier.radius * 0.34, t) + 0.05;
+            const py = tier.y - tier.height * 0.38 + t * tier.height * 0.72;
+            ribbonPoints.push(new THREE.Vector3(Math.cos(theta) * r, py, Math.sin(theta) * r));
+          }
+          const curve = new THREE.CatmullRomCurve3(ribbonPoints);
+          const tubeGeom = new THREE.TubeGeometry(curve, 56, 0.032, 8, false);
+          const tubeMat = new THREE.MeshStandardMaterial({
+            color: idx % 2 === 0 ? 0xfbbf24 : 0xfde68a,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.35,
+            roughness: 0.25,
+            metalness: 0.85
+          });
+          const ribbon = new THREE.Mesh(tubeGeom, tubeMat);
+          treeGroup.add(ribbon);
+        });
+
+        // Glowing Ornaments (Baubles) distributed around tiers
+        ornamentMeshes = [];
+        const ornamentColors = [0xf43f5e, 0xfbbf24, 0x38bdf8, 0xc084fc, 0xfb7185, 0xfde047];
+        const sphereGeom = new THREE.SphereGeometry(0.17, 18, 18);
+
+        tiers.forEach((tier, tIdx) => {
+          const count = Math.max(5, 11 - tIdx * 2);
+          for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2 + tIdx * 0.65;
+            const yOffset = ((i % 3) - 1) * 0.28;
+            const radiusAtY = tier.radius * (0.78 - (yOffset / tier.height) * 0.45);
+            const x = Math.cos(angle) * radiusAtY;
+            const z = Math.sin(angle) * radiusAtY;
+            const y = tier.y + yOffset;
+
+            const colorHex = ornamentColors[(i + tIdx * 2) % ornamentColors.length];
+            const mat = new THREE.MeshStandardMaterial({
+              color: colorHex,
+              emissive: colorHex,
+              emissiveIntensity: 0.28,
+              roughness: 0.18,
+              metalness: 0.78
+            });
+
+            const ball = new THREE.Mesh(sphereGeom, mat);
+            ball.position.set(x, y, z);
+            ball.userData = {
+              baseScale: 0.85 + ((i * 17 + tIdx * 7) % 5) * 0.08,
+              phase: i * 0.9 + tIdx * 1.4,
+              baseEmissive: 0.28
+            };
+            ball.scale.setScalar(ball.userData.baseScale);
+            treeGroup.add(ball);
+            ornamentMeshes.push(ball);
+          }
+        });
+
+        // Fairy Lights (Glowing particles spiraling up the tree)
+        fairyLights = [];
+        const lightGeom = new THREE.SphereGeometry(0.065, 10, 10);
+        const fairyPalette = [0xfffbeb, 0xfef08a, 0xbae6fd, 0xfecdd3, 0xa7f3d0];
+        const totalFairyLights = 120;
+
+        for (let i = 0; i < totalFairyLights; i++) {
+          const progress = i / totalFairyLights; // 0 bottom -> 1 top
+          const angle = progress * Math.PI * 2 * 9.5;
+          const radius = THREE.MathUtils.lerp(3.25, 0.35, Math.pow(progress, 0.85)) + 0.08;
+          const y = THREE.MathUtils.lerp(0.95, 7.15, progress);
+
+          const col = fairyPalette[i % fairyPalette.length];
+          const fMat = new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.95
+          });
+          const fMesh = new THREE.Mesh(lightGeom, fMat);
+          fMesh.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+          fMesh.userData = {
+            phase: i * 0.55,
+            speed: 2.2 + (i % 5) * 0.55
+          };
+          treeGroup.add(fMesh);
+          fairyLights.push(fMesh);
+        }
+
+        // Top Star Group
+        starGroup = new THREE.Group();
+        starGroup.position.set(0, 7.65, 0);
+        treeGroup.add(starGroup);
+
+        const starGeom = createStarGeometry(0.72, 0.32, 5, 0.22);
+        const starMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.15,
+          roughness: 0.15,
+          metalness: 0.9
+        });
+        starCore = new THREE.Mesh(starGeom, starMat);
+        starGroup.add(starCore);
+
+        const haloTex = createSoftCircleTexture();
+        const haloMat = new THREE.SpriteMaterial({
+          map: haloTex,
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending
+        });
+        starHalo = new THREE.Sprite(haloMat);
+        starHalo.scale.set(3.2, 3.2, 1);
+        starGroup.add(starHalo);
+
+        // Gentle Falling Snow Particles
+        snowPositions = new Float32Array(SNOW_COUNT * 3);
+        snowVelocities = new Float32Array(SNOW_COUNT);
+        snowPhases = new Float32Array(SNOW_COUNT);
+
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowPositions[i * 3] = (Math.random() - 0.5) * 28;
+          snowPositions[i * 3 + 1] = Math.random() * 18;
+          snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 28;
+          snowVelocities[i] = 0.75 + Math.random() * 1.25;
+          snowPhases[i] = Math.random() * Math.PI * 2;
+        }
+
+        const snowGeom = new THREE.BufferGeometry();
+        snowGeom.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+        const snowMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.16,
+          map: haloTex,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        snowSystem = new THREE.Points(snowGeom, snowMat);
+        scene.add(snowSystem);
+
+        // Festive Sparkle Burst System (triggered by 5-finger gesture or burst button)
+        burstPositions = new Float32Array(BURST_COUNT * 3);
+        burstVelocities = new Float32Array(BURST_COUNT * 3);
+        burstLife = new Float32Array(BURST_COUNT);
+
+        for (let i = 0; i < BURST_COUNT; i++) {
+          burstPositions[i * 3 + 1] = -999;
+          burstLife[i] = 0;
+        }
+
+        const burstGeom = new THREE.BufferGeometry();
+        burstGeom.setAttribute('position', new THREE.BufferAttribute(burstPositions, 3));
+        const burstMat = new THREE.PointsMaterial({
+          color: 0xfde68a,
+          size: 0.24,
+          map: haloTex,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        burstSystem = new THREE.Points(burstGeom, burstMat);
+        scene.add(burstSystem);
+
+        window.addEventListener('resize', handleResize);
+      } catch (err) {
+        console.warn('3D WebGL fallback triggered:', err);
+        webglSupported = false;
+        container.innerHTML = `
+          <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+            <div class="glass-panel rounded-3xl p-8 max-w-md space-y-3">
+              <div class="text-5xl">🎄✨❄️</div>
+              <h2 class="text-xl font-bold text-amber-300">Chế Độ Cây Thông Dự Phòng</h2>
+              <p class="text-sm text-slate-300">Trình duyệt hiện tại không hỗ trợ hoặc đang chặn WebGL 3D. Bạn vẫn có thể bật nhạc Giáng Sinh và thử cử chỉ 5 ngón tay!</p>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function triggerSparkleBurst(originY = 4.5, power = 1.0) {
+      if (!webglSupported || !burstSystem) return;
+      for (let i = 0; i < BURST_COUNT; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = (1.8 + Math.random() * 4.5) * power;
+
+        burstPositions[i * 3] = (Math.random() - 0.5) * 0.6;
+        burstPositions[i * 3 + 1] = originY + (Math.random() - 0.5) * 1.4;
+        burstPositions[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
+
+        burstVelocities[i * 3] = Math.sin(phi) * Math.cos(theta) * speed;
+        burstVelocities[i * 3 + 1] = Math.cos(phi) * speed * 0.8 + 1.2;
+        burstVelocities[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed;
+
+        burstLife[i] = 0.8 + Math.random() * 0.9;
+      }
+      burstSystem.geometry.attributes.position.needsUpdate = true;
+      AppState.starHighlight = Math.min(2.2, AppState.starHighlight + 1.3);
+    }
+
+    function handleResize() {
+      if (!webglSupported || !renderer || !camera) return;
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+
+    function updateScene(elapsed, dt) {
+      if (!webglSupported) return;
+
+      // Decay star highlight
+      if (AppState.starHighlight > 0) {
+        AppState.starHighlight = Math.max(0, AppState.starHighlight - dt * 0.9);
+      }
+
+      // Decay beat pulse
+      if (AppState.beatPulseStrength > 0) {
+        AppState.beatPulseStrength = Math.max(0, AppState.beatPulseStrength - dt * 3.2);
+      }
+
+      // Apply gesture camera adjustments smoothly
+      const currentDist = camera.position.distanceTo(controls.target);
+      if (Math.abs(currentDist - AppState.targetDistance) > 0.03) {
+        const nextDist = THREE.MathUtils.lerp(currentDist, AppState.targetDistance, Math.min(1, dt * 4.2));
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+      }
+
+      // Apply horizontal/vertical gesture orbit
+      if (Math.abs(AppState.manualOrbitVelocity) > 0.001) {
+        const offset = camera.position.clone().sub(controls.target);
+        const angle = AppState.manualOrbitVelocity * dt;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const nx = offset.x * cosA - offset.z * sinA;
+        const nz = offset.x * sinA + offset.z * cosA;
+        offset.x = nx;
+        offset.z = nz;
+        camera.position.copy(controls.target).add(offset);
+      }
+
+      if (Math.abs(camera.position.y - AppState.targetPolar) > 0.02 && AppState.gestureCount === 4) {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, AppState.targetPolar, Math.min(1, dt * 3.5));
+      }
+
+      // Gentle automatic tree rotation
+      if (AppState.autoRotate && treeGroup) {
+        const spinSpeed = AppState.gestureCount === 1 ? 0.95 : 0.36;
+        treeGroup.rotation.y += spinSpeed * dt;
+      }
+
+      // Animate Top Star
+      if (starGroup && starCore && starHalo) {
+        starCore.rotation.y += (1.1 + AppState.starHighlight * 2.5) * dt;
+        starCore.rotation.z = Math.sin(elapsed * 2.2) * 0.08;
+        const starBoost = 1 + AppState.starHighlight * 0.55 + AppState.beatPulseStrength * 0.25;
+        starCore.scale.setScalar(starBoost);
+        starCore.material.emissiveIntensity = (1.1 + AppState.starHighlight * 1.6 + AppState.beatPulseStrength * 0.7) * AppState.lightBrightness;
+        starHalo.material.opacity = Math.min(1, (0.68 + AppState.starHighlight * 0.25) * Math.min(1.4, AppState.lightBrightness));
+        const haloScale = 3.1 * starBoost;
+        starHalo.scale.set(haloScale, haloScale, 1);
+      }
+
+      // Animate Fairy Lights
+      const twinkleSpeedMult = AppState.twinkleBoost ? 2.6 : 1.0;
+      for (let i = 0; i < fairyLights.length; i++) {
+        const bulb = fairyLights[i];
+        const { phase, speed } = bulb.userData;
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * speed * twinkleSpeedMult + phase);
+        const intensity = (0.35 + wave * 0.65 + AppState.beatPulseStrength * 0.35) * AppState.lightBrightness;
+        bulb.material.opacity = Math.min(1, intensity);
+        bulb.scale.setScalar(0.75 + wave * 0.45 + AppState.beatPulseStrength * 0.2);
+      }
+
+      // Animate Ornaments subtle shimmer
+      for (let i = 0; i < ornamentMeshes.length; i++) {
+        const orb = ornamentMeshes[i];
+        const { baseScale, phase, baseEmissive } = orb.userData;
+        const pulse = Math.sin(elapsed * 2.0 + phase) * 0.08;
+        orb.scale.setScalar(baseScale * (1 + pulse + AppState.beatPulseStrength * 0.12));
+        orb.material.emissiveIntensity = (baseEmissive + Math.max(0, pulse) + AppState.beatPulseStrength * 0.35) * AppState.lightBrightness;
+      }
+
+      // Animate Snow
+      if (snowSystem) {
+        const activeSnowLimit = Math.floor(SNOW_COUNT * AppState.snowDensity);
+        snowSystem.geometry.setDrawRange(0, activeSnowLimit);
+        const windBoost = AppState.gestureCount === 5 ? 2.2 : 1.0;
+
+        for (let i = 0; i < activeSnowLimit; i++) {
+          const idx3 = i * 3;
+          snowPositions[idx3 + 1] -= snowVelocities[i] * windBoost * dt;
+          snowPositions[idx3] += Math.sin(elapsed * 0.9 + snowPhases[i]) * 0.45 * dt;
+          snowPositions[idx3 + 2] += Math.cos(elapsed * 0.75 + snowPhases[i]) * 0.45 * dt;
+
+          if (snowPositions[idx3 + 1] < -0.3) {
+            snowPositions[idx3 + 1] = 16.5;
+            snowPositions[idx3] = (Math.random() - 0.5) * 28;
+            snowPositions[idx3 + 2] = (Math.random() - 0.5) * 28;
+          }
+        }
+        snowSystem.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // Animate Sparkle Burst
+      if (burstSystem) {
+        let anyBurstAlive = false;
+        for (let i = 0; i < BURST_COUNT; i++) {
+          if (burstLife[i] > 0) {
+            anyBurstAlive = true;
+            burstLife[i] -= dt;
+            const idx3 = i * 3;
+            burstPositions[idx3] += burstVelocities[idx3] * dt;
+            burstPositions[idx3 + 1] += burstVelocities[idx3 + 1] * dt;
+            burstPositions[idx3 + 2] += burstVelocities[idx3 + 2] * dt;
+            burstVelocities[idx3 + 1] -= 2.4 * dt; // light gravity
+            if (burstLife[i] <= 0) {
+              burstPositions[idx3 + 1] = -999;
+            }
+          }
+        }
+        if (anyBurstAlive) {
+          burstSystem.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+      updateScene(elapsed, dt);
+    }
+
+    /**
+     * ============================================================================
+     * 3. 5-FINGER GESTURE MAPPING & SIMULATION CONTROLS
+     * ============================================================================
+     */
+    const gestureReadoutEl = document.getElementById('active-gesture-readout');
+    const fingerBadgeEl = document.getElementById('finger-count-badge');
+    const gestureDescEl = document.getElementById('gesture-action-desc');
+
+    const GESTURE_INFO = {
+      0: {
+        label: '0 ngón (Nắm tay) — Đặt lại góc nhìn',
+        desc: 'Đặt lại góc nhìn mặc định & tắt nhấp nháy nhanh.',
+        icon: '✊'
+      },
+      1: {
+        label: '1 ngón (Chỉ) — Xoay nhẹ & Rực rỡ sao đỉnh',
+        desc: 'Tăng tốc xoay nhẹ và làm ngôi sao đỉnh phát sáng.',
+        icon: '☝️'
+      },
+      2: {
+        label: '2 ngón (Peace) — Phóng to ngắm châu & đèn',
+        desc: 'Phóng to lại gần cây thông để ngắm châu và dây đèn.',
+        icon: '✌️'
+      },
+      3: {
+        label: '3 ngón — Xoay trái & Nhấp nháy lễ hội',
+        desc: 'Xoay camera sang trái và bật chế độ nhấp nháy rực rỡ.',
+        icon: '🤟'
+      },
+      4: {
+        label: '4 ngón — Nâng góc nhìn & Xoay phải',
+        desc: 'Nâng góc nhìn cao hơn và xoay mượt sang phải.',
+        icon: '🖐'
+      },
+      5: {
+        label: '5 ngón (Xòe tay) — Góc rộng & Bùng nổ tuyết',
+        desc: 'Thu góc nhìn rộng, tung ánh sao & tăng độ sáng đèn!',
+        icon: '🖐️'
+      }
+    };
+
+    let lastBurstByFive = 0;
+
+    function applyFingerGesture(count, source = 'gesture') {
+      const clamped = Math.max(0, Math.min(5, Number(count)));
+      AppState.gestureCount = clamped;
+
+      // Highlight matching simulator button
+      document.querySelectorAll('.gesture-sim-btn').forEach((btn) => {
+        const active = Number(btn.getAttribute('data-gesture')) === clamped;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-amber-300', active);
+        btn.classList.toggle('bg-amber-400/20', active);
+      });
+
+      const info = GESTURE_INFO[clamped];
+      gestureReadoutEl.innerHTML = `Cử chỉ: <span class="font-semibold text-amber-300">${info.label}</span>`;
+      fingerBadgeEl.textContent = `${clamped} ngón`;
+      gestureDescEl.textContent = info.desc;
+
+      // Reset transient gesture forces
+      AppState.manualOrbitVelocity = 0;
+
+      if (clamped === 0) {
+        // Fist: reset camera view to default framing
+        AppState.targetDistance = 12.5;
+        AppState.targetPolar = 4.2;
+        AppState.twinkleBoost = false;
+        AppState.lightBrightness = 1.0;
+        updateBrightnessSliderUI(1.0);
+        if (webglSupported && camera && controls) {
+          controls.target.set(0, 3.1, 0);
+          camera.position.set(0, 4.2, 12.5);
+        }
+      } else if (clamped === 1) {
+        // 1 finger: gentle spin + highlight star & lights
+        AppState.autoRotate = true;
+        updateAutoRotateUI();
+        AppState.starHighlight = Math.max(AppState.starHighlight, 1.3);
+        AppState.twinkleBoost = false;
+      } else if (clamped === 2) {
+        // 2 fingers (Peace): zoom in closer to tree & ornaments
+        AppState.targetDistance = 7.4;
+        AppState.twinkleBoost = false;
+      } else if (clamped === 3) {
+        // 3 fingers: orbit smoothly left + toggle festive twinkle mode
+        AppState.manualOrbitVelocity = -0.85;
+        AppState.twinkleBoost = true;
+      } else if (clamped === 4) {
+        // 4 fingers: tilt/raise camera slightly + orbit smoothly right
+        AppState.manualOrbitVelocity = 0.85;
+        AppState.targetPolar = 6.2;
+        AppState.twinkleBoost = false;
+      } else if (clamped === 5) {
+        // 5 fingers (Open hand): zoom out / widen view + burst sparkle & brighten lights
+        AppState.targetDistance = 16.5;
+        AppState.lightBrightness = 1.45;
+        AppState.twinkleBoost = true;
+        updateBrightnessSliderUI(1.45);
+
+        const now = performance.now();
+        if (now - lastBurstByFive > 1600) {
+          lastBurstByFive = now;
+          triggerSparkleBurst(4.6, 1.25);
+        }
+      }
+
+      if (source !== 'live-stream') {
+        showToast(`${info.icon} ${info.label}`, info.icon, 2100);
+      }
+    }
+
+    // Bind simulator buttons
+    document.querySelectorAll('.gesture-sim-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyFingerGesture(btn.getAttribute('data-gesture'), 'button');
+      });
+    });
+
+    document.getElementById('reset-view-quick-btn').addEventListener('click', () => {
+      applyFingerGesture(0, 'button');
+    });
+
+    // Keyboard shortcuts 0-5 and Space for burst
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key >= '0' && e.key <= '5') {
+        applyFingerGesture(Number(e.key), 'keyboard');
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        triggerSparkleBurst(4.5, 1.15);
+        showToast('Tung ánh sao Giáng Sinh!', '✨', 1600);
+      }
+    });
+
+    /**
+     * ============================================================================
+     * 4. MEDIAPIPE HANDS 5-FINGER DETECTOR (OPTIONAL CAMERA)
+     * ============================================================================
+     */
+    const toggleCameraBtn = document.getElementById('toggle-camera-btn');
+    const cameraBtnDot = document.getElementById('camera-btn-dot');
+    const cameraBtnLabel = document.getElementById('camera-btn-label');
+    const cameraPipEl = document.getElementById('camera-pip');
+    const videoEl = document.getElementById('webcam-video');
+    const handCanvasEl = document.getElementById('hand-canvas');
+    const handCtx = handCanvasEl.getContext('2d');
+    const cameraOverlayMsg = document.getElementById('camera-overlay-msg');
+
+    let mpHands = null;
+    let cameraStream = null;
+    let mpAnimFrameId = null;
+    let smoothedFingerCount = null;
+    let stableCountFrames = 0;
+
+    /**
+     * Counts extended fingers (0..5) from 21 hand landmarks.
+     * Uses palm orientation + tip-to-MCP / PIP distances for reliable results
+     * regardless of left/right hand mirroring.
+     */
+    function countExtendedFingers(landmarks) {
+      if (!landmarks || landmarks.length < 21) return 0;
+
+      const wrist = landmarks[0];
+      const thumbTip = landmarks[4];
+      const thumbIp = landmarks[3];
+      const thumbMcp = landmarks[2];
+      const pinkyMcp = landmarks[17];
+      const indexMcp = landmarks[5];
+
+      let extended = 0;
+
+      // Thumb: compare distance of thumbTip vs thumbIp to pinky base (17)
+      const tipToPinky = Math.hypot(thumbTip.x - pinkyMcp.x, thumbTip.y - pinkyMcp.y);
+      const ipToPinky = Math.hypot(thumbIp.x - pinkyMcp.x, thumbIp.y - pinkyMcp.y);
+      const palmScale = Math.max(0.05, Math.hypot(wrist.x - indexMcp.x, wrist.y - indexMcp.y));
+
+      if (tipToPinky > ipToPinky * 1.12 && tipToPinky > palmScale * 0.52) {
+        extended++;
+      }
+
+      // Index (8), Middle (12), Ring (16), Pinky (20)
+      const fingerIndices = [
+        { tip: 8, pip: 6, mcp: 5 },
+        { tip: 12, pip: 10, mcp: 9 },
+        { tip: 16, pip: 14, mcp: 13 },
+        { tip: 20, pip: 18, mcp: 17 }
+      ];
+
+      for (const f of fingerIndices) {
+        const tipPt = landmarks[f.tip];
+        const pipPt = landmarks[f.pip];
+        const mcpPt = landmarks[f.mcp];
+
+        // Tip farther from wrist than PIP joint + tip above PIP in normalized image coords
+        const distTipWrist = Math.hypot(tipPt.x - wrist.x, tipPt.y - wrist.y);
+        const distPipWrist = Math.hypot(pipPt.x - wrist.x, pipPt.y - wrist.y);
+        const distTipMcp = Math.hypot(tipPt.x - mcpPt.x, tipPt.y - mcpPt.y);
+
+        if (distTipWrist > distPipWrist * 1.06 && distTipMcp > palmScale * 0.35 && tipPt.y < pipPt.y + 0.04) {
+          extended++;
+        }
+      }
+
+      return Math.max(0, Math.min(5, extended));
+    }
+
+    function onHandResults(results) {
+      if (!AppState.cameraActive) return;
+
+      handCanvasEl.width = 320;
+      handCanvasEl.height = 180;
+
+      handCtx.save();
+      handCtx.clearRect(0, 0, handCanvasEl.width, handCanvasEl.height);
+
+      // Mirror video horizontally so user feels like looking in a mirror
+      handCtx.translate(handCanvasEl.width, 0);
+      handCtx.scale(-1, 1);
+      if (results.image) {
+        handCtx.drawImage(results.image, 0, 0, handCanvasEl.width, handCanvasEl.height);
+      }
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        cameraOverlayMsg.classList.add('hidden');
+        const primaryHand = results.multiHandLandmarks[0];
+
+        if (window.drawConnectors && window.HAND_CONNECTIONS) {
+          window.drawConnectors(handCtx, primaryHand, window.HAND_CONNECTIONS, {
+            color: '#34d399',
+            lineWidth: 2.5
+          });
+        }
+        if (window.drawLandmarks) {
+          window.drawLandmarks(handCtx, primaryHand, {
+            color: '#fbbf24',
+            lineWidth: 1.5,
+            radius: 3
+          });
+        }
+        handCtx.restore();
+
+        const rawCount = countExtendedFingers(primaryHand);
+        if (rawCount === smoothedFingerCount) {
+          stableCountFrames++;
+        } else {
+          smoothedFingerCount = rawCount;
+          stableCountFrames = 1;
+        }
+
+        // Apply once count stabilizes for ~4 frames to prevent jitter
+        if (stableCountFrames >= 4 && AppState.gestureCount !== rawCount) {
+          applyFingerGesture(rawCount, 'live-stream');
+        }
+      } else {
+        handCtx.restore();
+        stableCountFrames = 0;
+        smoothedFingerCount = null;
+        cameraOverlayMsg.classList.remove('hidden');
+        cameraOverlayMsg.textContent = 'Đưa bàn tay (0–5 ngón) vào camera';
+      }
+    }
+
+    async function startCameraGestures() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Trình duyệt không hỗ trợ Camera. Hãy dùng nút 0–5 ngón để thử!', '⚠️', 4000);
+        return;
+      }
+
+      try {
+        AppState.cameraActive = true;
+        cameraPipEl.classList.remove('hidden');
+        cameraOverlayMsg.classList.remove('hidden');
+        cameraOverlayMsg.textContent = 'Đang xin quyền truy cập Camera...';
+        cameraBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+        cameraBtnLabel.textContent = 'Đang bật...';
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' },
+          audio: false
+        });
+
+        videoEl.srcObject = cameraStream;
+        await videoEl.play();
+
+        if (!mpHands && window.Hands) {
+          mpHands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+          mpHands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+          mpHands.onResults(onHandResults);
+        }
+
+        cameraBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        cameraBtnLabel.textContent = 'Tắt Camera';
+        cameraOverlayMsg.textContent = 'Đang nhận diện bàn tay...';
+        showToast('Camera cử chỉ 5 ngón đã bật!', '🖐️', 2600);
+
+        async function processVideoFrame() {
+          if (!AppState.cameraActive) return;
+          try {
+            if (mpHands && videoEl.readyState >= 2) {
+              await mpHands.send({ image: videoEl });
+            }
+          } catch (frameErr) {
+            console.warn('Hand frame processing error:', frameErr);
+          }
+          mpAnimFrameId = requestAnimationFrame(processVideoFrame);
+        }
+
+        processVideoFrame();
+      } catch (err) {
+        console.error('Camera permission/init failed:', err);
+        stopCameraGestures(false);
+        const reason = err && err.name === 'NotAllowedError'
+          ? 'Bạn đã từ chối quyền Camera. Bạn vẫn có thể bấm nút 0–5 ngón để điều khiển!'
+          : 'Không thể mở Camera trên thiết bị này. Hãy thử bấm nút 0–5 ngón!';
+        showToast(reason, '📷', 4200);
+      }
+    }
+
+    function stopCameraGestures(notify = true) {
+      AppState.cameraActive = false;
+      if (mpAnimFrameId) {
+        cancelAnimationFrame(mpAnimFrameId);
+        mpAnimFrameId = null;
+      }
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      if (videoEl.srcObject) {
+        videoEl.srcObject = null;
+      }
+      cameraPipEl.classList.add('hidden');
+      cameraBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+      cameraBtnLabel.textContent = 'Bật Camera';
+      if (notify) {
+        showToast('Đã tắt Camera nhận diện cử chỉ.', '📷', 2000);
+      }
+    }
+
+    toggleCameraBtn.addEventListener('click', () => {
+      if (AppState.cameraActive) {
+        stopCameraGestures(true);
+      } else {
+        startCameraGestures();
+      }
+    });
+
+    /**
+     * ============================================================================
+     * 5. WEB AUDIO API HOLIDAY MUSIC SYNTHESIZER & SEQUENCER (100% OFFLINE)
+     * ============================================================================
+     */
+    const HolidayAudio = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let timerId = null;
+      let stepIndex = 0;
+
+      // Note frequencies in Hz
+      const NOTE = {
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00,
+        C3: 130.81, F3: 174.61, G3: 196.00, A3: 220.00
+      };
+
+      // Each entry: [noteFreqOrNull, beats, label, bassFreqOrNull]
+      const SONGS = {
+        jingle: {
+          title: 'Jingle Bells (Festive Chime)',
+          defaultBpm: 128,
+          steps: [
+            [NOTE.E5, 1, 'E5', NOTE.C3], [NOTE.E5, 1, 'E5', null], [NOTE.E5, 2, 'E5', NOTE.G3],
+            [NOTE.E5, 1, 'E5', NOTE.C3], [NOTE.E5, 1, 'E5', null], [NOTE.E5, 2, 'E5', NOTE.G3],
+            [NOTE.E5, 1, 'E5', NOTE.C3], [NOTE.G5, 1, 'G5', null], [NOTE.C5, 1.5, 'C5', NOTE.F3], [NOTE.D5, 0.5, 'D5', null],
+            [NOTE.E5, 4, 'E5', NOTE.C3],
+            [NOTE.F5, 1, 'F5', NOTE.F3], [NOTE.F5, 1, 'F5', null], [NOTE.F5, 1.5, 'F5', NOTE.F3], [NOTE.F5, 0.5, 'F5', null],
+            [NOTE.F5, 1, 'F5', NOTE.C3], [NOTE.E5, 1, 'E5', null], [NOTE.E5, 1, 'E5', NOTE.G3], [NOTE.E5, 0.5, 'E5', null], [NOTE.E5, 0.5, 'E5', null],
+            [NOTE.E5, 1, 'E5', NOTE.G3], [NOTE.D5, 1, 'D5', null], [NOTE.D5, 1, 'D5', NOTE.G3], [NOTE.E5, 1, 'E5', null],
+            [NOTE.D5, 2, 'D5', NOTE.G3], [NOTE.G5, 2, 'G5', NOTE.G3]
+          ]
+        },
+        silent: {
+          title: 'Silent Night (Ấm Áp Đêm Đông)',
+          defaultBpm: 84,
+          steps: [
+            [NOTE.G4, 1.5, 'G4', NOTE.C3], [NOTE.A4, 0.5, 'A4', null], [NOTE.G4, 1, 'G4', NOTE.G3],
+            [NOTE.E4, 3, 'E4', NOTE.C3],
+            [NOTE.G4, 1.5, 'G4', NOTE.C3], [NOTE.A4, 0.5, 'A4', null], [NOTE.G4, 1, 'G4', NOTE.G3],
+            [NOTE.E4, 3, 'E4', NOTE.C3],
+            [NOTE.D5, 2, 'D5', NOTE.G3], [NOTE.D5, 1, 'D5', null],
+            [NOTE.B4, 3, 'B4', NOTE.G3],
+            [NOTE.C5, 2, 'C5', NOTE.C3], [NOTE.C5, 1, 'C5', null],
+            [NOTE.G4, 3, 'G4', NOTE.C3]
+          ]
+        },
+        wewish: {
+          title: 'We Wish You a Merry Xmas',
+          defaultBpm: 132,
+          steps: [
+            [NOTE.C5, 1, 'C5', NOTE.C3],
+            [NOTE.F5, 1, 'F5', NOTE.F3], [NOTE.F5, 0.5, 'F5', null], [NOTE.G5, 0.5, 'G5', null], [NOTE.F5, 0.5, 'F5', null], [NOTE.E5, 0.5, 'E5', null],
+            [NOTE.D5, 1, 'D5', NOTE.G3], [NOTE.D5, 1, 'D5', null], [NOTE.D5, 1, 'D5', NOTE.G3],
+            [NOTE.G5, 1, 'G5', NOTE.G3], [NOTE.G5, 0.5, 'G5', null], [NOTE.A5, 0.5, 'A5', null], [NOTE.G5, 0.5, 'G5', null], [NOTE.F5, 0.5, 'F5', null],
+            [NOTE.E5, 1, 'E5', NOTE.C3], [NOTE.E5, 1, 'E5', null], [NOTE.E5, 1, 'E5', NOTE.C3],
+            [NOTE.A5, 1, 'A5', NOTE.A3], [NOTE.A5, 0.5, 'A5', null], [NOTE.B4, 0.5, 'B4', null], [NOTE.A4, 0.5, 'A4', null], [NOTE.G4, 0.5, 'G4', null],
+            [NOTE.F5, 1, 'F5', NOTE.F3], [NOTE.D5, 1, 'D5', NOTE.G3], [NOTE.C5, 0.5, 'C5', NOTE.C3], [NOTE.C5, 0.5, 'C5', null],
+            [NOTE.D5, 1, 'D5', NOTE.G3], [NOTE.G5, 1, 'G5', NOTE.G3], [NOTE.E5, 1, 'E5', NOTE.C3], [NOTE.F5, 2, 'F5', NOTE.F3]
+          ]
+        }
+      };
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = AppState.volume;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      // Warm bell/chime + soft piano voice
+      function playChimeVoice(freq, durationSec, isBass = false) {
+        if (!ctx || !masterGain || !freq) return;
+        const now = ctx.currentTime;
+
+        const oscMain = ctx.createOscillator();
+        const oscOver = ctx.createOscillator();
+        const voiceGain = ctx.createGain();
+
+        if (isBass) {
+          oscMain.type = 'sine';
+          oscMain.frequency.setValueAtTime(freq, now);
+          oscOver.type = 'triangle';
+          oscOver.frequency.setValueAtTime(freq * 2, now);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.24, now + 0.025);
+          voiceGain.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.25, durationSec * 0.95));
+
+          const overGain = ctx.createGain();
+          overGain.gain.value = 0.12;
+          oscOver.connect(overGain);
+          overGain.connect(voiceGain);
+        } else {
+          // Holiday bell/celesta character
+          oscMain.type = 'sine';
+          oscMain.frequency.setValueAtTime(freq, now);
+
+          oscOver.type = 'triangle';
+          oscOver.frequency.setValueAtTime(freq * 2.0, now);
+
+          const overGain = ctx.createGain();
+          overGain.gain.setValueAtTime(0.22, now);
+          overGain.gain.exponentialRampToValueAtTime(0.001, now + Math.min(0.45, durationSec * 0.7));
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.36, now + 0.015);
+          voiceGain.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.32, durationSec * 1.15));
+
+          oscOver.connect(overGain);
+          overGain.connect(voiceGain);
+        }
+
+        oscMain.connect(voiceGain);
+        voiceGain.connect(masterGain);
+
+        const stopAt = now + Math.max(0.35, durationSec * 1.2);
+        oscMain.start(now);
+        oscOver.start(now);
+        oscMain.stop(stopAt);
+        oscOver.stop(stopAt);
+      }
+
+      const beatIndicatorEl = document.getElementById('beat-indicator');
+      const nowPlayingNoteEl = document.getElementById('now-playing-note');
+      const nowPlayingTitleEl = document.getElementById('now-playing-title');
+
+      function scheduleNextStep() {
+        if (!AppState.musicPlaying) return;
+        const song = SONGS[AppState.songKey] || SONGS.jingle;
+        const step = song.steps[stepIndex % song.steps.length];
+        stepIndex++;
+
+        const [freq, beats, noteLabel, bassFreq] = step;
+        const beatSec = 60 / AppState.tempo;
+        const stepMs = beats * beatSec * 1000;
+
+        if (freq) {
+          playChimeVoice(freq, beats * beatSec, false);
+          AppState.beatPulseStrength = 0.85;
+          nowPlayingNoteEl.textContent = `Nốt: ${noteLabel} • ${AppState.tempo} BPM`;
+          beatIndicatorEl.classList.remove('beat-pulse');
+          void beatIndicatorEl.offsetWidth;
+          beatIndicatorEl.classList.add('beat-pulse');
+        }
+        if (bassFreq) {
+          playChimeVoice(bassFreq, beats * beatSec * 1.2, true);
+        }
+
+        timerId = setTimeout(scheduleNextStep, stepMs);
+      }
+
+      function play() {
+        ensureContext();
+        if (AppState.musicPlaying) return;
+        AppState.musicPlaying = true;
+        syncMusicButtonsUI();
+        scheduleNextStep();
+        const song = SONGS[AppState.songKey] || SONGS.jingle;
+        showToast(`Đang phát: ${song.title}`, '🎶', 2400);
+      }
+
+      function pause() {
+        AppState.musicPlaying = false;
+        if (timerId) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        syncMusicButtonsUI();
+        nowPlayingNoteEl.textContent = 'Nhịp điệu: Tạm dừng';
+      }
+
+      function toggle() {
+        if (AppState.musicPlaying) pause();
+        else play();
+      }
+
+      function setSong(key) {
+        AppState.songKey = key;
+        stepIndex = 0;
+        const song = SONGS[key] || SONGS.jingle;
+        nowPlayingTitleEl.textContent = song.title;
+        if (AppState.musicPlaying) {
+          if (timerId) clearTimeout(timerId);
+          scheduleNextStep();
+        }
+      }
+
+      function setVolume(vol01) {
+        AppState.volume = Math.max(0, Math.min(1, vol01));
+        if (masterGain && ctx) {
+          masterGain.gain.setTargetAtTime(AppState.volume, ctx.currentTime, 0.03);
+        }
+      }
+
+      function syncMusicButtonsUI() {
+        const iconEl = document.getElementById('music-btn-icon');
+        const labelEl = document.getElementById('music-btn-label');
+        const innerBtn = document.getElementById('music-play-toggle-inner');
+
+        if (AppState.musicPlaying) {
+          iconEl.textContent = '⏸';
+          labelEl.textContent = 'Tạm dừng';
+          innerBtn.textContent = '❚❚ Tạm dừng';
+        } else {
+          iconEl.textContent = '🎵';
+          labelEl.textContent = 'Phát nhạc';
+          innerBtn.textContent = '▶ Phát';
+        }
+      }
+
+      return { play, pause, toggle, setSong, setVolume, syncMusicButtonsUI };
+    })();
+
+    // Bind Music Controls
+    document.getElementById('toggle-music-btn').addEventListener('click', () => HolidayAudio.toggle());
+    document.getElementById('music-play-toggle-inner').addEventListener('click', () => HolidayAudio.toggle());
+
+    document.getElementById('song-select').addEventListener('change', (e) => {
+      HolidayAudio.setSong(e.target.value);
+    });
+
+    const tempoRange = document.getElementById('tempo-range');
+    const tempoValueEl = document.getElementById('tempo-value');
+    tempoRange.addEventListener('input', (e) => {
+      AppState.tempo = Number(e.target.value);
+      tempoValueEl.textContent = `${AppState.tempo} BPM`;
+    });
+
+    const volumeRange = document.getElementById('volume-range');
+    const volumeValueEl = document.getElementById('volume-value');
+    volumeRange.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      volumeValueEl.textContent = `${pct}%`;
+      HolidayAudio.setVolume(pct / 100);
+    });
+
+    /**
+     * ============================================================================
+     * 6. SCENE CONTROLS BINDINGS
+     * ============================================================================
+     */
+    const autoRotateBtn = document.getElementById('auto-rotate-toggle');
+    const autoRotateLabel = document.getElementById('auto-rotate-label');
+    function updateAutoRotateUI() {
+      autoRotateLabel.textContent = `Tự xoay: ${AppState.autoRotate ? 'BẬT' : 'TẮT'}`;
+      autoRotateBtn.classList.toggle('bg-emerald-500/20', AppState.autoRotate);
+      autoRotateBtn.classList.toggle('border-emerald-400/35', AppState.autoRotate);
+      autoRotateBtn.classList.toggle('text-emerald-200', AppState.autoRotate);
+      autoRotateBtn.classList.toggle('bg-white/5', !AppState.autoRotate);
+      autoRotateBtn.classList.toggle('text-slate-300', !AppState.autoRotate);
+    }
+
+    autoRotateBtn.addEventListener('click', () => {
+      AppState.autoRotate = !AppState.autoRotate;
+      updateAutoRotateUI();
+    });
+
+    document.getElementById('snow-burst-btn').addEventListener('click', () => {
+      triggerSparkleBurst(4.5, 1.3);
+      showToast('Bùng nổ tuyết & ánh sao lễ hội!', '❄️', 2000);
+    });
+
+    const brightnessRange = document.getElementById('brightness-range');
+    const brightnessValueEl = document.getElementById('brightness-value');
+    function updateBrightnessSliderUI(mult) {
+      const pct = Math.round(mult * 100);
+      brightnessRange.value = Math.min(200, Math.max(40, pct));
+      brightnessValueEl.textContent = `${pct}%`;
+    }
+
+    brightnessRange.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      AppState.lightBrightness = pct / 100;
+      brightnessValueEl.textContent = `${pct}%`;
+    });
+
+    const snowDensityRange = document.getElementById('snow-density-range');
+    const snowDensityValueEl = document.getElementById('snow-density-value');
+    snowDensityRange.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      AppState.snowDensity = pct / 100;
+      snowDensityValueEl.textContent = `${pct}%`;
+    });
+
+    // Boot application
+    window.onload = function () {
+      initThreeScene();
+      animateLoop();
+      showToast('Chào mừng Giáng Sinh! Bấm "Phát nhạc", "Bật Camera" hoặc thử cử chỉ 0–5 ngón.', '🎄', 4200);
+    };
+  </script>
+</body>
+</html>
